@@ -853,7 +853,10 @@ function _run() {
     setText('resistVal', (R_best * 1000).toFixed(1));
     setText('resistNote', `mΩ at ${bestSz} mm²`);
 
-    renderSummary(sIEC, sANA, loadType, mat, fuseVal);
+    // Smallest size that keeps power loss < 1% (equivalent to <1% voltage drop)
+  const sz1pct = nextSize((rho * L_total * I_rated / (0.01 * V)) * 1e6);
+
+  renderSummary(sIEC, sANA, loadType, mat, fuseVal, sz1pct);
   } else {
     document.getElementById('summary').innerHTML = `
       <div class="rec-line"><strong>CAN Bus:</strong>
@@ -952,13 +955,22 @@ function renderANA(tag, s, binding, maxDrop, J_eff, mat) {
   }
 }
 
-function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
-  const iecAwg = AWG[sizeIdx(sIEC.sz)];
+function renderSummary(sIEC, sANA, loadType, mat, fuseVal, sz1pct) {
+  // Final recommendation: largest of IEC minimum, analytical, and <1% loss size
+  const recSz  = SIZES[Math.max(sizeIdx(sIEC.sz), sizeIdx(sANA.sz), sizeIdx(sz1pct))];
+  const recAwg = AWG[sizeIdx(recSz)];
+  const recStats = (() => {
+    // Re-derive loss for the recommended size using the same rho/L already baked into sIEC
+    const R  = sIEC.R * (sIEC.sz / recSz); // scale resistance by size ratio
+    const Pl = sIEC.P_in > 0 ? (sIEC.P_in / sIEC.sz) * recSz === 0 ? 0 : Math.pow(Math.sqrt(sIEC.Pl / (sIEC.R)), 2) * R : 0;
+    // simpler: I = sqrt(sIEC.Pl / sIEC.R), then Pl_rec = I² × R_rec
+    const I  = Math.sqrt(sIEC.Pl / sIEC.R);
+    return { Pl: I * I * R, pct: (I * I * R / sIEC.P_in * 100) };
+  })();
 
-  // IEC 60364 is the normative minimum; note if analytical suggests larger
-  let effNote = '';
-  if (sANA.sz > sIEC.sz)
-    effNote = ` Analytical suggests <strong>${sANA.sz} mm² (${AWG[sizeIdx(sANA.sz)]} AWG)</strong> for lower power loss (${sANA.Pl.toFixed(2)} W vs ${sIEC.Pl.toFixed(2)} W) — recommended given Antarctica power scarcity.`;
+  const iecNote = recSz > sIEC.sz
+    ? ` IEC 60364 minimum is <strong>${sIEC.sz} mm²</strong> — upsized for &lt;1% loss.`
+    : ' Meets IEC 60364-5-52.';
 
   const lossNote = loadType === 'pv'
     ? ' PV output — <strong>every milliwatt counts</strong> in Antarctica.'
@@ -966,20 +978,16 @@ function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
       ? ' Battery cable — fuse is mandatory on the positive terminal.'
       : '';
 
-  let urgency = '';
-  if (sIEC.Pl / sIEC.P_in > 0.05)
-    urgency = `<br><span style="color:var(--red)">⚠ Power loss &gt;5% of input — critical for Antarctic power budget. Shorten the run or go one size up.</span>`;
-
   let alNote = '';
   if (mat === MATERIALS.aluminum)
     alNote = `<br><span style="color:var(--yellow)">⚠ Aluminium: use compression lugs, anti-oxidant compound, and upsized terminations.</span>`;
 
   $id('summary').innerHTML = `
     <div class="rec-line">
-      <strong>IEC 60364 minimum:</strong>
-      <span class="rec-chip">${sIEC.sz} mm² / ${iecAwg} AWG</span>
+      <strong>Recommendation (&lt;1% loss):</strong>
+      <span class="rec-chip">${recSz} mm² / ${recAwg} AWG</span>
     </div>
-    Compliant per IEC 60364-5-52. Loss at this size: <strong>${sIEC.Pl.toFixed(2)} W</strong>. Fuse: <strong>${fuseVal} A</strong>.${effNote}${lossNote}${urgency}${alNote}
+    Power loss: <strong>${recStats.Pl.toFixed(2)} W (${recStats.pct.toFixed(2)}%)</strong>. Fuse: <strong>${fuseVal} A</strong>.${iecNote}${lossNote}${alNote}
   `;
 }
 </script>
