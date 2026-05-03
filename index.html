@@ -364,7 +364,7 @@
     <div class="field">
       <label>Load Type</label>
       <select id="loadType" onchange="onLoadTypeChange()">
-        <option value="electronics">Electronics / Sensors (LiDAR, Camera, GNSS)</option>
+        <option value="electronics">Electronics / Sensors</option>
         <option value="battery">Battery cable</option>
         <option value="motor">Motor (with inrush)</option>
         <option value="pv">PV panel output</option>
@@ -949,9 +949,13 @@ function renderANA(tag, s, binding, maxDrop, J_eff, mat) {
 }
 
 function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
-  const maxSz  = Math.max(sIEC.sz, sANA.sz);
-  const maxAwg = AWG[sizeIdx(maxSz)];
-  const minLoss = Math.min(sIEC.Pl, sANA.Pl);
+  const iecAwg = AWG[sizeIdx(sIEC.sz)];
+
+  // IEC 60364 is the normative minimum; note if analytical suggests larger
+  let effNote = '';
+  if (sANA.sz > sIEC.sz)
+    effNote = ` Analytical suggests <strong>${sANA.sz} mm² (${AWG[sizeIdx(sANA.sz)]} AWG)</strong> for lower power loss (${sANA.Pl.toFixed(2)} W vs ${sIEC.Pl.toFixed(2)} W) — recommended given Antarctica power scarcity.`;
+
   const lossNote = loadType === 'pv'
     ? ' PV output — <strong>every milliwatt counts</strong> in Antarctica.'
     : loadType === 'battery'
@@ -959,8 +963,8 @@ function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
       : '';
 
   let urgency = '';
-  if (sANA.Pl / sANA.P_in > 0.05)
-    urgency = `<br><span style="color:var(--red)">⚠ Power loss &gt;5% of input — critical for Antarctic power budget. Shorten the run or go larger.</span>`;
+  if (sIEC.Pl / sIEC.P_in > 0.05)
+    urgency = `<br><span style="color:var(--red)">⚠ Power loss &gt;5% of input — critical for Antarctic power budget. Shorten the run or go one size up.</span>`;
 
   let alNote = '';
   if (mat === MATERIALS.aluminum)
@@ -968,11 +972,10 @@ function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
 
   $id('summary').innerHTML = `
     <div class="rec-line">
-      <strong>Recommendation:</strong>
-      <span class="rec-chip">${maxSz} mm² / ${maxAwg} AWG</span>
+      <strong>IEC 60364 minimum:</strong>
+      <span class="rec-chip">${sIEC.sz} mm² / ${iecAwg} AWG</span>
     </div>
-    Take the <strong>largest result</strong> (${maxSz} mm²) — minimises power loss, your #1 constraint.
-    Min loss at this size: <strong>${minLoss.toFixed(2)} W</strong>. Fuse: <strong>${fuseVal} A</strong>.${lossNote}${urgency}${alNote}
+    Compliant per IEC 60364-5-52. Loss at this size: <strong>${sIEC.Pl.toFixed(2)} W</strong>. Fuse: <strong>${fuseVal} A</strong>.${effNote}${lossNote}${urgency}${alNote}
   `;
 }
 </script>
