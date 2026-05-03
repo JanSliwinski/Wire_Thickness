@@ -739,6 +739,10 @@ function onLoadTypeChange() {
 // CALCULATION ENGINE
 // ════════════════════════════════════════════════════
 
+function parseNum(id) {
+  return parseFloat(document.getElementById(id).value.replace(',', '.'));
+}
+
 function calculate() {
   const btn = document.getElementById('calcBtn');
   btn.classList.add('loading'); btn.textContent = 'Calculating…';
@@ -749,9 +753,9 @@ function calculate() {
 }
 
 function _run() {
-  const I_rated  = parseFloat(document.getElementById('current').value);
-  const V        = parseFloat(document.getElementById('voltage').value);
-  const L_one    = parseFloat(document.getElementById('length').value);
+  const I_rated  = parseNum('current');
+  const V        = parseNum('voltage');
+  const L_one    = parseNum('length');
   const loadType = document.getElementById('loadType').value;
   const matKey   = document.getElementById('material').value;
 
@@ -766,10 +770,10 @@ function _run() {
   const nBundle    = isAdv ? parseInt(document.getElementById('bundleSlider').value)   : 5;
   const T_max_ins  = isAdv ? parseInt(document.getElementById('insulation').value)     : 150;
   const returnWire = isAdv ? document.getElementById('returnWire').checked             : true;
-  const maxDropPct = isAdv ? parseFloat(document.getElementById('dropInput').value)    : 3.0;
-  const safetyPct  = isAdv ? parseFloat(document.getElementById('marginSlider').value) : 20.0;
-  const inrushMult = (isAdv && loadType==='motor') ? parseFloat(document.getElementById('inrushMult').value) : 6.0;
-  const dutyCycle  = (isAdv && loadType==='motor') ? parseFloat(document.getElementById('dutyInput').value)/100 : 1.0;
+  const maxDropPct = isAdv ? parseNum('dropInput')                                      : 3.0;
+  const safetyPct  = isAdv ? parseFloat(document.getElementById('marginSlider').value)  : 20.0;
+  const inrushMult = (isAdv && loadType==='motor') ? parseNum('inrushMult')             : 6.0;
+  const dutyCycle  = (isAdv && loadType==='motor') ? parseNum('dutyInput') / 100        : 1.0;
 
   const safetyMult = 1 + safetyPct/100;
   const L_total    = returnWire ? 2*L_one : L_one;
