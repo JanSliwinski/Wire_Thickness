@@ -576,15 +576,15 @@
       </div>
     </div>
 
-    <!-- Analytical card -->
+    <!-- Efficiency card -->
     <div class="result-card fade-up" id="cardANA">
       <div class="result-header">
-        <span class="badge badge-ana">FORMULA</span>
+        <span class="badge badge-ana">EFFICIENCY</span>
         <div class="rh-info">
-          <div class="rh-name">Analytical</div>
-          <div class="rh-sub">Current density + Ohm's Law · +30°C worst case</div>
+          <div class="rh-name">&lt;1% Loss Target</div>
+          <div class="rh-sub">Thinnest cable keeping power loss &lt;1%</div>
         </div>
-        <span class="binding-tag" id="bindANA"></span>
+        <span class="binding-tag bind-drop" id="bindANA" style="background:#0d2a0d;color:#69db7c">&lt;1% loss</span>
       </div>
       <div class="result-hero">
         <div class="wire-mm2" id="mm2ANA">—<sup>mm²</sup></div>
@@ -606,9 +606,9 @@
           <div class="stat-note" id="plossPctANA">—</div>
         </div>
         <div class="stat">
-          <div class="stat-lbl">Current Density</div>
-          <div class="stat-val c-accent" id="jANA">—</div>
-          <div class="stat-note">A/mm² effective</div>
+          <div class="stat-lbl">Loss %</div>
+          <div class="stat-val c-good" id="jANA">—</div>
+          <div class="stat-note">target &lt;1%</div>
         </div>
         <div class="stat">
           <div class="stat-lbl">Wire Weight</div>
@@ -678,15 +678,6 @@ const MATERIALS = {
   silver:   { rho:1.59e-8, alpha:0.00380, density:8960, iecFactor:1.04, condFactor:1.08, label:'AgCu' },
 };
 
-// Base current density [A/mm²] at +30°C ambient, free air, per load type
-// (analytically derived safe values; cold ambient would allow more, 30°C is worst case)
-const J_BASE = {
-  electronics: 3.0,
-  battery:     4.0,
-  motor:       4.5,
-  pv:          2.5,   // efficiency-critical — size larger
-  can:         3.0,
-};
 
 // ════════════════════════════════════════════════════
 // HELPERS
@@ -801,14 +792,9 @@ function _run() {
   const iecSz  = iecFromAmp ? maxOf(iecFromAmp, iecFromDrop) : iecFromDrop;
   const bindIEC = sizeIdx(iecFromDrop) >= sizeIdx(iecFromAmp || SIZES[0]) ? 'drop' : 'amp';
 
-  // ── Analytical ─────────────────────────────────────────
-  // Scale J_base by material conductivity (less conductive → smaller J allowance)
-  const J_base = J_BASE[loadType] || 3.0;
-  const J_eff  = J_base * mat.condFactor * kBund; // A/mm²
-
-  const A_fromJ   = (I_rms * safetyMult) / J_eff;
-  const anaSz     = maxOf(nextSize(A_fromJ), nextSize(A_drop_safe));
-  const bindANA   = sizeIdx(nextSize(A_fromJ)) >= sizeIdx(nextSize(A_drop_safe)) ? 'amp' : 'drop';
+  // ── <1% loss ───────────────────────────────────────────
+  // Thinnest standard size where P_loss/P_in < 1% (≡ voltage drop < 1%)
+  const sz1pct = nextSize((rho * L_total * I_rated / (0.01 * V)) * 1e6);
 
   // ── Fuse ───────────────────────────────────────────────
   const I_fuse = loadType === 'motor'
@@ -830,7 +816,7 @@ function _run() {
   }
 
   const sIEC = stats(iecSz);
-  const sANA = stats(anaSz);
+  const sANA = stats(sz1pct);
 
   // ── Render ─────────────────────────────────────────────
   const isCAN = loadType === 'can';
@@ -844,19 +830,16 @@ function _run() {
       `${kBund.toFixed(2)}`,
       `${nBundle} wires · ${mat.label}`,
       mat);
-    renderANA('ANA', sANA, bindANA, maxDropPct, J_eff, mat);
+    renderANA('ANA', sANA, maxDropPct, mat);
 
     // Fuse card
+    const recSz  = sANA.sz >= sIEC.sz ? sANA.sz : sIEC.sz;
+    const R_best = (rho * L_total) / (recSz * 1e-6);
     setText('fuseVal', fuseVal);
-    const bestSz = Math.max(iecSz, anaSz);
-    const R_best = (rho * L_total) / (bestSz * 1e-6);
     setText('resistVal', (R_best * 1000).toFixed(1));
-    setText('resistNote', `mΩ at ${bestSz} mm²`);
+    setText('resistNote', `mΩ at ${recSz} mm²`);
 
-    // Smallest size that keeps power loss < 1% (equivalent to <1% voltage drop)
-  const sz1pct = nextSize((rho * L_total * I_rated / (0.01 * V)) * 1e6);
-
-  renderSummary(sIEC, sANA, loadType, mat, fuseVal, sz1pct);
+    renderSummary(sIEC, sANA, loadType, mat, fuseVal);
   } else {
     document.getElementById('summary').innerHTML = `
       <div class="rec-line"><strong>CAN Bus:</strong>
@@ -922,7 +905,7 @@ function renderCard(tag, s, binding, maxDrop, kVal, kNote, mat) {
   }
 }
 
-function renderANA(tag, s, binding, maxDrop, J_eff, mat) {
+function renderANA(tag, s, maxDrop, mat) {
   setHTML(`mm2${tag}`, `${s.sz}<sup>mm²</sup>`);
   setText(`awg${tag}`, s.awg);
 
@@ -934,42 +917,23 @@ function renderANA(tag, s, binding, maxDrop, J_eff, mat) {
   setText(`plossPct${tag}`, `${(s.Pl/s.P_in*100).toFixed(2)}% of input power`);
   setCls(`ploss${tag}`, lossCls(s.Pl/s.P_in*100));
 
-  setText(`j${tag}`, `${J_eff.toFixed(2)} A/mm²`);
+  setText(`j${tag}`, `${(s.Pl/s.P_in*100).toFixed(2)}%`);
 
   const wg = s.wg;
   setText(`weight${tag}`, wg < 1000 ? `${wg.toFixed(1)} g` : `${(wg/1000).toFixed(2)} kg`);
   setText(`weightNote${tag}`, `${mat.label} · ${s.sz} mm²`);
 
-  const bindEl = $id(`bind${tag}`);
-  if (bindEl) {
-    bindEl.className = 'binding-tag ' + (binding==='drop' ? 'bind-drop' : 'bind-amp');
-    bindEl.textContent = binding==='drop' ? 'Δv drives' : 'J drives';
-  }
-
   const warnEl = $id(`warn${tag}`);
-  if (s.Vd_p > maxDrop * 1.05) {
-    warnEl.textContent = `⚠ Voltage drop ${s.Vd_p.toFixed(2)}% exceeds your ${maxDrop}% limit.`;
-    warnEl.classList.add('show');
-  } else {
-    warnEl.classList.remove('show');
-  }
+  warnEl.classList.remove('show');
 }
 
-function renderSummary(sIEC, sANA, loadType, mat, fuseVal, sz1pct) {
-  // Final recommendation: largest of IEC minimum, analytical, and <1% loss size
-  const recSz  = SIZES[Math.max(sizeIdx(sIEC.sz), sizeIdx(sANA.sz), sizeIdx(sz1pct))];
-  const recAwg = AWG[sizeIdx(recSz)];
-  const recStats = (() => {
-    // Re-derive loss for the recommended size using the same rho/L already baked into sIEC
-    const R  = sIEC.R * (sIEC.sz / recSz); // scale resistance by size ratio
-    const Pl = sIEC.P_in > 0 ? (sIEC.P_in / sIEC.sz) * recSz === 0 ? 0 : Math.pow(Math.sqrt(sIEC.Pl / (sIEC.R)), 2) * R : 0;
-    // simpler: I = sqrt(sIEC.Pl / sIEC.R), then Pl_rec = I² × R_rec
-    const I  = Math.sqrt(sIEC.Pl / sIEC.R);
-    return { Pl: I * I * R, pct: (I * I * R / sIEC.P_in * 100) };
-  })();
+function renderSummary(sIEC, sANA, loadType, mat, fuseVal) {
+  // Recommend the larger of IEC minimum and <1% loss size
+  const recS   = sANA.sz >= sIEC.sz ? sANA : sIEC;
+  const recAwg = AWG[sizeIdx(recS.sz)];
 
-  const iecNote = recSz > sIEC.sz
-    ? ` IEC 60364 minimum is <strong>${sIEC.sz} mm²</strong> — upsized for &lt;1% loss.`
+  const iecNote = recS.sz > sIEC.sz
+    ? ` IEC 60364 minimum is <strong>${sIEC.sz} mm²</strong> — upsized to hit &lt;1% loss.`
     : ' Meets IEC 60364-5-52.';
 
   const lossNote = loadType === 'pv'
@@ -985,9 +949,9 @@ function renderSummary(sIEC, sANA, loadType, mat, fuseVal, sz1pct) {
   $id('summary').innerHTML = `
     <div class="rec-line">
       <strong>Recommendation (&lt;1% loss):</strong>
-      <span class="rec-chip">${recSz} mm² / ${recAwg} AWG</span>
+      <span class="rec-chip">${recS.sz} mm² / ${recAwg} AWG</span>
     </div>
-    Power loss: <strong>${recStats.Pl.toFixed(2)} W (${recStats.pct.toFixed(2)}%)</strong>. Fuse: <strong>${fuseVal} A</strong>.${iecNote}${lossNote}${alNote}
+    Power loss: <strong>${recS.Pl.toFixed(2)} W (${(recS.Pl/recS.P_in*100).toFixed(2)}%)</strong>. Fuse: <strong>${fuseVal} A</strong>.${iecNote}${lossNote}${alNote}
   `;
 }
 </script>
