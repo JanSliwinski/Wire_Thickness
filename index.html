@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="theme-color" content="#070d1a">
+  <title>Polar Wire Sizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #070d1a;
+      --card:     #0e1829;
+      --card2:    #152035;
+      --border:   #1e2f4a;
+      --accent:   #4dabf7;
+      --accent2:  #74c0fc;
+      --text:     #dce8f5;
+      --dim:      #6e8faf;
+      --green:    #40c057;
+      --yellow:   #fcc419;
+      --red:      #fa5252;
+      --radius:   14px;
+      --radius-s: 9px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* ─── HEADER ─────────────────────────────────────────── */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 16px 14px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.3px;
+    }
+    .header-sub {
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+    .mode-toggle {
+      display: flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      margin: 12px auto 0;
+      max-width: 240px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--dim);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #070d1a;
+    }
+
+    /* ─── LAYOUT ─────────────────────────────────────────── */
+    main {
+      padding: 14px 14px 32px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .sec-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--dim);
+      margin: 18px 0 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    /* ─── FORM FIELDS ────────────────────────────────────── */
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--dim);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .field label .unit-tag {
+      background: var(--card2);
+      color: var(--accent2);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.4px;
+    }
+    .input-wrap {
+      position: relative;
+    }
+    .input-wrap input,
+    .field select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      color: var(--text);
+      font-size: 16px; /* prevents iOS zoom */
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .input-wrap input:focus,
+    .field select:focus { border-color: var(--accent); }
+    .input-wrap input::placeholder { color: var(--dim); opacity: 0.6; }
+    .input-unit {
+      position: absolute;
+      right: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--dim);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .input-wrap.has-unit input { padding-right: 46px; }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Select arrow */
+    .field select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236e8faf' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+    }
+    .field select option { background: #0e1829; }
+
+    /* ─── TOGGLE ─────────────────────────────────────────── */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+    }
+    .toggle-label { font-size: 13px; color: var(--dim); }
+    .toggle { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 13px;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+    .toggle-thumb {
+      position: absolute;
+      width: 20px; height: 20px;
+      left: 3px; top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.18s;
+      pointer-events: none;
+    }
+    .toggle input:checked ~ .toggle-track { background: var(--accent); }
+    .toggle input:checked ~ .toggle-thumb { transform: translateX(18px); }
+
+    /* ─── SLIDER ─────────────────────────────────────────── */
+    .slider-wrap { margin-top: 4px; }
+    .slider-wrap input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: var(--border);
+      border-radius: 3px;
+      outline: none;
+      padding: 0;
+      border: none;
+    }
+    .slider-wrap input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px; height: 24px;
+      background: var(--accent);
+      border-radius: 50%;
+      cursor: pointer;
+      border: 3px solid var(--bg);
+    }
+    .slider-wrap input[type=range]::-moz-range-thumb {
+      width: 20px; height: 20px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 3px solid var(--bg);
+      cursor: pointer;
+    }
+    .slider-val-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 5px;
+    }
+    .slider-val-row span { font-size: 11px; color: var(--dim); }
+    .slider-val-row strong { font-size: 14px; color: var(--accent); font-weight: 700; }
+
+    /* ─── BUTTON ─────────────────────────────────────────── */
+    .calc-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #070d1a;
+      border: none;
+      border-radius: var(--radius);
+      padding: 17px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .calc-btn:active { opacity: 0.82; transform: scale(0.99); }
+    .calc-btn.loading { opacity: 0.6; pointer-events: none; }
+
+    /* ─── RESULTS ────────────────────────────────────────── */
+    #results { display: none; margin-top: 4px; }
+    #results.show { display: block; }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      flex-shrink: 0;
+    }
+    .badge-iec  { background: #0d2a47; color: #74c0fc; }
+    .badge-sae  { background: #3a1010; color: #ff8787; }
+    .badge-ana  { background: #0d2e0d; color: #69db7c; }
+
+    .rh-info { flex: 1; }
+    .rh-name { font-size: 14px; font-weight: 700; color: var(--text); }
+    .rh-sub  { font-size: 11px; color: var(--dim); margin-top: 1px; }
+
+    .binding-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .bind-amp  { background: #2a0d2e; color: #cc5de8; }
+    .bind-drop { background: #0d2035; color: var(--accent2); }
+
+    .result-hero {
+      padding: 14px 14px 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+    .wire-mm2 {
+      font-size: 44px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+    .wire-mm2 sup { font-size: 18px; font-weight: 600; color: var(--dim); vertical-align: super; letter-spacing: 0; }
+    .wire-awg-block { text-align: right; }
+    .awg-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .awg-val { font-size: 28px; font-weight: 800; color: var(--text); line-height: 1; }
+    .awg-unit { font-size: 13px; color: var(--dim); font-weight: 500; }
+
+    .result-warn {
+      margin: 10px 14px 0;
+      background: #2a1a00;
+      border: 1px solid #6b4500;
+      border-radius: var(--radius-s);
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--yellow);
+      display: none;
+    }
+    .result-warn.show { display: block; }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 12px 14px 14px;
+    }
+    .stat {
+      background: var(--card2);
+      border-radius: var(--radius-s);
+      padding: 10px 12px;
+    }
+    .stat-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--dim);
+    }
+    .stat-val {
+      font-size: 17px;
+      font-weight: 700;
+      margin-top: 3px;
+      line-height: 1;
+    }
+    .stat-note { font-size: 11px; color: var(--dim); margin-top: 3px; }
+    .c-good   { color: var(--green); }
+    .c-warn   { color: var(--yellow); }
+    .c-bad    { color: var(--red); }
+    .c-accent { color: var(--accent); }
+
+    /* Summary card */
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-size: 13px;
+      color: var(--dim);
+      line-height: 1.65;
+    }
+    .summary-card strong { color: var(--text); }
+    .summary-card .rec-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .rec-chip {
+      display: inline-block;
+      background: var(--accent);
+      color: #070d1a;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+
+    /* ─── ADVANCED SECTION ───────────────────────────────── */
+    .adv-section { display: none; }
+    .adv-section.show { display: block; }
+
+    /* ─── FOOTER ─────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 20px 16px 28px;
+      font-size: 11px;
+      color: var(--dim);
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    /* ─── ANIMATION ──────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.25s ease forwards; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">⚡ Polar Wire Sizer</div>
+  <div class="header-sub">DC rover · IEC 60364 · SAE AS22759 · Analytical</div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btnBasic"    onclick="setMode('basic')">Basic</button>
+    <button class="mode-btn"        id="btnAdvanced" onclick="setMode('advanced')">Advanced</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── BASIC INPUTS ───────────────────────────────────── -->
+  <div class="sec-label">Load Parameters</div>
+  <div class="card">
+    <div class="row-2">
+      <div class="field">
+        <label>Current <span class="unit-tag">A</span></label>
+        <div class="input-wrap has-unit">
+          <input type="number" id="current" placeholder="15" inputmode="decimal" step="0.1" min="0.01">
+          <span class="input-unit">A</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Voltage <span class="unit-tag">V DC</span></label>
+        <div class="input-wrap has-unit">
+          <input type="number" id="voltage" placeholder="24" inputmode="decimal" step="0.1" min="1">
+          <span class="input-unit">V</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>One-Way Wire Length <span class="unit-tag">m</span></label>
+      <div class="input-wrap has-unit">
+        <input type="number" id="length" placeholder="3.5" inputmode="decimal" step="0.1" min="0.1">
+        <span class="input-unit">m</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Ambient Temperature <span class="unit-tag">°C</span></label>
+      <div class="slider-wrap" style="margin-top:8px">
+        <input type="range" id="tempSlider" min="-40" max="30" value="-20" step="1"
+               oninput="syncTemp(this.value,'tempInput')">
+      </div>
+      <div class="slider-val-row">
+        <span>−40°C</span>
+        <strong id="tempDisplay">−20°C</strong>
+        <span>+30°C</span>
+      </div>
+      <div class="input-wrap has-unit" style="margin-top:8px">
+        <input type="number" id="tempInput" value="-20" min="-40" max="30" step="1" inputmode="numeric"
+               oninput="syncTemp(this.value,'tempSlider')">
+        <span class="input-unit">°C</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Load Type</label>
+      <select id="loadType" onchange="onLoadTypeChange()">
+        <option value="electronics">Electronics / Sensors (LiDAR, Camera, GNSS)</option>
+        <option value="power">PV / Battery power cable</option>
+        <option value="motor">Motor (inrush × multiplier)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ── ADVANCED INPUTS ────────────────────────────────── -->
+  <div class="adv-section" id="advSection">
+
+    <div class="sec-label">Installation &amp; Derating</div>
+    <div class="card">
+      <div class="field">
+        <label>Wires in Same Harness <span class="unit-tag">bundle</span></label>
+        <div class="slider-wrap">
+          <input type="range" id="bundleSlider" min="1" max="20" value="5" step="1"
+                 oninput="syncSlider('bundleSlider','bundleInput','bundleDisplay','',true)">
+        </div>
+        <div class="slider-val-row">
+          <span>1</span>
+          <strong id="bundleDisplay">5 wires</strong>
+          <span>20</span>
+        </div>
+        <div class="input-wrap has-unit" style="margin-top:8px">
+          <input type="number" id="bundleInput" value="5" min="1" max="20" step="1" inputmode="numeric"
+                 oninput="syncSlider('bundleInput','bundleSlider','bundleDisplay','',true)">
+          <span class="input-unit">wires</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Insulation Type</label>
+        <select id="insulation">
+          <option value="70">PVC — max 70°C conductor</option>
+          <option value="90">XLPE / EPR — max 90°C conductor</option>
+          <option value="150" selected>Silicone — max 150°C conductor</option>
+          <option value="260">PTFE — max 260°C conductor</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">Count return wire in length (round-trip)</span>
+        <label class="toggle">
+          <input type="checkbox" id="returnWire" checked>
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="sec-label">Power &amp; Efficiency</div>
+    <div class="card">
+      <div class="field">
+        <label>Max Allowed Voltage Drop <span class="unit-tag">%</span></label>
+        <div class="slider-wrap">
+          <input type="range" id="dropSlider" min="0.5" max="10" value="3" step="0.5"
+                 oninput="syncSlider('dropSlider','dropInput','dropDisplay','%')">
+        </div>
+        <div class="slider-val-row">
+          <span>0.5%</span>
+          <strong id="dropDisplay">3%</strong>
+          <span>10%</span>
+        </div>
+        <div class="input-wrap has-unit" style="margin-top:8px">
+          <input type="number" id="dropInput" value="3" min="0.5" max="10" step="0.5" inputmode="decimal"
+                 oninput="syncSlider('dropInput','dropSlider','dropDisplay','%')">
+          <span class="input-unit">%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Safety Margin <span class="unit-tag">%</span></label>
+        <div class="slider-wrap">
+          <input type="range" id="marginSlider" min="0" max="50" value="20" step="5"
+                 oninput="syncSlider('marginSlider','marginInput','marginDisplay','%')">
+        </div>
+        <div class="slider-val-row">
+          <span>0%</span>
+          <strong id="marginDisplay">20%</strong>
+          <span>50%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-label" id="motorSection" style="display:none">Motor Parameters</div>
+    <div class="card" id="motorCard" style="display:none">
+      <div class="field">
+        <label>Inrush Multiplier <span class="unit-tag">× rated</span></label>
+        <div class="input-wrap has-unit">
+          <input type="number" id="inrushMult" value="6" min="1" max="15" step="0.5" inputmode="decimal">
+          <span class="input-unit">×</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>PWM Duty Cycle <span class="unit-tag">%</span></label>
+        <div class="slider-wrap">
+          <input type="range" id="dutySlider" min="10" max="100" value="80" step="5"
+                 oninput="syncSlider('dutySlider','dutyInput','dutyDisplay','%')">
+        </div>
+        <div class="slider-val-row">
+          <span>10%</span>
+          <strong id="dutyDisplay">80%</strong>
+          <span>100%</span>
+        </div>
+        <div class="input-wrap has-unit" style="margin-top:8px">
+          <input type="number" id="dutyInput" value="80" min="10" max="100" step="5" inputmode="numeric"
+                 oninput="syncSlider('dutyInput','dutySlider','dutyDisplay','%')">
+          <span class="input-unit">%</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /advSection -->
+
+  <button class="calc-btn" id="calcBtn" onclick="calculate()">Calculate Wire Size</button>
+
+  <!-- ── RESULTS ─────────────────────────────────────────── -->
+  <div id="results">
+    <div class="sec-label" style="margin-top:20px">Results</div>
+
+    <!-- IEC card -->
+    <div class="result-card fade-up" id="cardIEC" style="animation-delay:0s">
+      <div class="result-header">
+        <span class="badge badge-iec">IEC</span>
+        <div class="rh-info">
+          <div class="rh-name">IEC 60364</div>
+          <div class="rh-sub">Table lookup · free air · temp corrected</div>
+        </div>
+        <span class="binding-tag" id="bindIEC"></span>
+      </div>
+      <div class="result-hero">
+        <div class="wire-mm2" id="mm2IEC">—<sup>mm²</sup></div>
+        <div class="wire-awg-block">
+          <div class="awg-label">AWG</div>
+          <div class="awg-val" id="awgIEC">—</div>
+        </div>
+      </div>
+      <div class="result-warn" id="warnIEC"></div>
+      <div class="result-stats">
+        <div class="stat">
+          <div class="stat-lbl">Voltage Drop</div>
+          <div class="stat-val" id="vdropIEC">—</div>
+          <div class="stat-note" id="vdropPctIEC">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Power Loss</div>
+          <div class="stat-val" id="plossIEC">—</div>
+          <div class="stat-note" id="plossPctIEC">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Derating Factor</div>
+          <div class="stat-val c-accent" id="kIEC">—</div>
+          <div class="stat-note" id="kNoteIEC">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Rec. Fuse</div>
+          <div class="stat-val c-accent" id="fuseIEC">—</div>
+          <div class="stat-note">A (standard)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAE card -->
+    <div class="result-card fade-up" id="cardSAE" style="animation-delay:0.06s">
+      <div class="result-header">
+        <span class="badge badge-sae">SAE</span>
+        <div class="rh-info">
+          <div class="rh-name">SAE AS22759</div>
+          <div class="rh-sub">Aerospace · bundled harness · conservative</div>
+        </div>
+        <span class="binding-tag" id="bindSAE"></span>
+      </div>
+      <div class="result-hero">
+        <div class="wire-mm2" id="mm2SAE">—<sup>mm²</sup></div>
+        <div class="wire-awg-block">
+          <div class="awg-label">AWG</div>
+          <div class="awg-val" id="awgSAE">—</div>
+        </div>
+      </div>
+      <div class="result-warn" id="warnSAE"></div>
+      <div class="result-stats">
+        <div class="stat">
+          <div class="stat-lbl">Voltage Drop</div>
+          <div class="stat-val" id="vdropSAE">—</div>
+          <div class="stat-note" id="vdropPctSAE">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Power Loss</div>
+          <div class="stat-val" id="plossSAE">—</div>
+          <div class="stat-note" id="plossPctSAE">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Derating Factor</div>
+          <div class="stat-val c-accent" id="kSAE">—</div>
+          <div class="stat-note" id="kNoteSAE">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Rec. Fuse</div>
+          <div class="stat-val c-accent" id="fuseSAE">—</div>
+          <div class="stat-note">A (standard)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytical card -->
+    <div class="result-card fade-up" id="cardANA" style="animation-delay:0.12s">
+      <div class="result-header">
+        <span class="badge badge-ana">FORMULA</span>
+        <div class="rh-info">
+          <div class="rh-name">Analytical</div>
+          <div class="rh-sub">Current density + Ohm's Law · temp adjusted</div>
+        </div>
+        <span class="binding-tag" id="bindANA"></span>
+      </div>
+      <div class="result-hero">
+        <div class="wire-mm2" id="mm2ANA">—<sup>mm²</sup></div>
+        <div class="wire-awg-block">
+          <div class="awg-label">AWG</div>
+          <div class="awg-val" id="awgANA">—</div>
+        </div>
+      </div>
+      <div class="result-warn" id="warnANA"></div>
+      <div class="result-stats">
+        <div class="stat">
+          <div class="stat-lbl">Voltage Drop</div>
+          <div class="stat-val" id="vdropANA">—</div>
+          <div class="stat-note" id="vdropPctANA">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Power Loss</div>
+          <div class="stat-val" id="plossANA">—</div>
+          <div class="stat-note" id="plossPctANA">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Current Density</div>
+          <div class="stat-val c-accent" id="jANA">—</div>
+          <div class="stat-note">A/mm² effective</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl">Rec. Fuse</div>
+          <div class="stat-val c-accent" id="fuseANA">—</div>
+          <div class="stat-note">A (standard)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-card fade-up" id="summary" style="animation-delay:0.18s"></div>
+
+  </div><!-- /results -->
+
+</main>
+
+<footer>
+  Polar Rover Wire Sizer · Always DC · IEC 60364-5-52 &amp; SAE AS22759 · Antarctica range −40…+30°C
+</footer>
+
+<script>
+// ════════════════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════════════════
+
+const SIZES = [0.5, 0.75, 1.0, 1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0];
+
+// Nearest AWG to each IEC mm² size
+const AWG = ['20','18','17','16','13','11','9','7','5','3','2','1','1/0','2/0'];
+
+// IEC 60364 Method E (clipped free air) @ 30°C ambient, 70°C PVC conductor [A]
+const IEC_BASE = {
+  0.5: 13, 0.75: 16, 1.0: 19, 1.5: 24,
+  2.5: 33, 4.0: 45, 6.0: 58, 10.0: 80,
+  16.0: 107, 25.0: 138, 35.0: 169,
+  50.0: 207, 70.0: 268, 95.0: 328
+};
+// IEC reference: T_ref=30°C, T_max from insulation type
+
+// SAE AS22759 bundled harness [A], T_ref=25°C, T_max_conductor=85°C
+const SAE_BASE = {
+  0.5: 5, 0.75: 8, 1.0: 10, 1.5: 13,
+  2.5: 17, 4.0: 23, 6.0: 30, 10.0: 40,
+  16.0: 55, 25.0: 75, 35.0: 95,
+  50.0: 120, 70.0: 155, 95.0: 195
+};
+
+// Standard fuse/breaker sizes (A)
+const FUSES = [1,1.6,2,3.15,4,5,6.3,8,10,12.5,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400];
+
+// ════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════
+
+function nextSize(reqMm2) {
+  return SIZES.find(s => s >= reqMm2) || SIZES[SIZES.length - 1];
+}
+function sizeIdx(sz) { return SIZES.indexOf(sz); }
+function maxSizeIdx(a, b) { return SIZES[Math.max(sizeIdx(a), sizeIdx(b))]; }
+
+function tempFactor(T_amb, T_max, T_ref) {
+  const num = T_max - T_amb;
+  const den = T_max - T_ref;
+  if (den <= 0 || num <= 0) return 1;
+  return Math.sqrt(num / den);
+}
+
+function bundleFactor(n) {
+  if (n <= 1)  return 1.00;
+  if (n <= 2)  return 0.85;
+  if (n <= 3)  return 0.79;
+  if (n <= 5)  return 0.75;
+  if (n <= 8)  return 0.68;
+  if (n <= 12) return 0.64;
+  if (n <= 16) return 0.60;
+  return 0.57;
+}
+
+function nextFuse(I) {
+  const f = FUSES.find(f => f >= I);
+  return f != null ? f : Math.ceil(I * 1.1);
+}
+
+// ════════════════════════════════════════════════════
+// UI SYNC
+// ════════════════════════════════════════════════════
+
+function syncTemp(val, targetId) {
+  const clamped = Math.max(-40, Math.min(30, Number(val)));
+  document.getElementById('tempSlider').value = clamped;
+  document.getElementById('tempInput').value  = clamped;
+  document.getElementById('tempDisplay').textContent =
+    (clamped >= 0 ? '+' : '') + clamped + '°C';
+}
+
+function syncSlider(srcId, tgtId, dispId, suffix, wireMode) {
+  const val = document.getElementById(srcId).value;
+  document.getElementById(tgtId).value = val;
+  if (dispId) {
+    const el = document.getElementById(dispId);
+    if (wireMode) el.textContent = val + ' wires';
+    else el.textContent = val + suffix;
+  }
+}
+
+function setMode(m) {
+  const isAdv = m === 'advanced';
+  document.getElementById('btnBasic').classList.toggle('active', !isAdv);
+  document.getElementById('btnAdvanced').classList.toggle('active', isAdv);
+  document.getElementById('advSection').classList.toggle('show', isAdv);
+}
+
+function onLoadTypeChange() {
+  const motor = document.getElementById('loadType').value === 'motor';
+  document.getElementById('motorSection').style.display = motor ? '' : 'none';
+  document.getElementById('motorCard').style.display    = motor ? '' : 'none';
+}
+
+// ════════════════════════════════════════════════════
+// CALCULATION ENGINE
+// ════════════════════════════════════════════════════
+
+function calculate() {
+  const btn = document.getElementById('calcBtn');
+  btn.classList.add('loading');
+  btn.textContent = 'Calculating…';
+  setTimeout(() => {
+    try { _run(); } catch(e) { alert('Error: ' + e.message); }
+    btn.classList.remove('loading');
+    btn.textContent = 'Calculate Wire Size';
+  }, 80);
+}
+
+function _run() {
+  // ── Read inputs ──
+  const I_rated  = parseFloat(document.getElementById('current').value);
+  const V        = parseFloat(document.getElementById('voltage').value);
+  const L_one    = parseFloat(document.getElementById('length').value);
+  const T_amb    = parseFloat(document.getElementById('tempInput').value);
+  const loadType = document.getElementById('loadType').value;
+
+  if (isNaN(I_rated) || isNaN(V) || isNaN(L_one) || I_rated <= 0 || V <= 0 || L_one <= 0) {
+    alert('Please fill in Current, Voltage and Wire Length with positive values.');
+    return;
+  }
+
+  const isAdv = document.getElementById('advSection').classList.contains('show');
+
+  const nBundle    = isAdv ? parseInt(document.getElementById('bundleSlider').value)  : 5;
+  const T_max_ins  = isAdv ? parseInt(document.getElementById('insulation').value)    : 150;
+  const returnWire = isAdv ? document.getElementById('returnWire').checked            : true;
+  const maxDropPct = isAdv ? parseFloat(document.getElementById('dropInput').value)   : 3.0;
+  const safetyPct  = isAdv ? parseFloat(document.getElementById('marginSlider').value): 20.0;
+  const inrushMult = (isAdv && loadType === 'motor') ? parseFloat(document.getElementById('inrushMult').value) : 6.0;
+  const dutyCycle  = (isAdv && loadType === 'motor') ? parseFloat(document.getElementById('dutyInput').value)/100 : 1.0;
+
+  const safetyMult  = 1 + safetyPct / 100;
+  const L_total     = returnWire ? 2 * L_one : L_one;
+  const I_rms       = I_rated * Math.sqrt(dutyCycle); // effective thermal current
+  const V_drop_max  = V * (maxDropPct / 100);
+
+  // Copper resistivity (Ω·m), temp corrected
+  const rho = 1.72e-8 * (1 + 0.00393 * (T_amb - 20));
+
+  // Cross-section required by voltage drop (m² → mm²)
+  const A_drop_mm2 = (rho * L_total * I_rated / V_drop_max) * 1e6;
+  const A_drop_safe = A_drop_mm2 * safetyMult;
+
+  // ── IEC 60364 ──
+  // Temp correction vs IEC reference (30°C) using actual insulation T_max
+  const kTempIEC   = tempFactor(T_amb, T_max_ins, 30);
+  const kBundIEC   = bundleFactor(nBundle);
+  const kIEC_total = kTempIEC * kBundIEC;
+
+  let iecFromAmp = null;
+  for (const sz of SIZES) {
+    if (IEC_BASE[sz] * kIEC_total >= I_rms * safetyMult) { iecFromAmp = sz; break; }
+  }
+  const iecFromDrop = nextSize(A_drop_safe);
+  const iecSz = iecFromAmp
+    ? maxSizeIdx(iecFromAmp, iecFromDrop)
+    : iecFromDrop;
+  const bindIEC = (sizeIdx(iecSz) === sizeIdx(iecFromDrop) && sizeIdx(iecFromDrop) >= sizeIdx(iecFromAmp || SIZES[0]))
+    ? 'drop' : 'amp';
+
+  // ── SAE AS22759 ──
+  // Conservative: T_max_SAE = 85°C, T_ref = 25°C
+  const kTempSAE = tempFactor(T_amb, 85, 25);
+
+  let saeFromAmp = null;
+  for (const sz of SIZES) {
+    if (SAE_BASE[sz] * kTempSAE >= I_rms * safetyMult) { saeFromAmp = sz; break; }
+  }
+  const saeFromDrop = nextSize(A_drop_safe);
+  const saeSz = saeFromAmp
+    ? maxSizeIdx(saeFromAmp, saeFromDrop)
+    : saeFromDrop;
+  const bindSAE = (sizeIdx(saeSz) === sizeIdx(saeFromDrop) && sizeIdx(saeFromDrop) >= sizeIdx(saeFromAmp || SIZES[0]))
+    ? 'drop' : 'amp';
+
+  // ── Analytical ──
+  // Current density base: adjusted for ambient temp (cold = better cooling)
+  // Base J at 30°C: electronics 3 A/mm², power/motor 4.5 A/mm²
+  const J_base = loadType === 'electronics' ? 3.0 : 4.5;
+  const deltaT_ref = T_max_ins - 30;
+  const deltaT_act = T_max_ins - T_amb;
+  const k_cool = deltaT_ref > 0 && deltaT_act > 0 ? Math.sqrt(deltaT_act / deltaT_ref) : 1;
+  const J_eff  = J_base * k_cool * kBundIEC; // A/mm²
+
+  const A_fromJ  = (I_rms * safetyMult) / J_eff;
+  const anaSz    = maxSizeIdx(nextSize(A_fromJ), nextSize(A_drop_safe));
+  const bindANA  = sizeIdx(nextSize(A_fromJ)) >= sizeIdx(nextSize(A_drop_safe)) ? 'amp' : 'drop';
+
+  // ── Fuse sizing ──
+  // Fuse must not trip on inrush, size wire to handle fault until fuse blows
+  const I_fuse_base = loadType === 'motor'
+    ? I_rated * inrushMult  // must survive inrush
+    : I_rated * safetyMult;
+  const fuseVal = nextFuse(I_fuse_base * 1.1);
+
+  // ── Stats for each result ──
+  function wireStats(sz, ampacity_derated) {
+    const R = (rho * L_total) / (sz * 1e-6);        // Ω
+    const Vd = I_rated * R;                           // V
+    const Vd_pct = (Vd / V) * 100;
+    const Ploss = I_rated * I_rated * R;              // W
+    const P_in  = I_rated * V;
+    const eff   = ((P_in - Ploss) / P_in) * 100;
+    return { sz, awg: AWG[sizeIdx(sz)], R, Vd, Vd_pct, Ploss, P_in, eff, fuse: fuseVal, ampacity_derated };
+  }
+
+  const sIEC = wireStats(iecSz, IEC_BASE[iecSz] * kIEC_total);
+  const sSAE = wireStats(saeSz, SAE_BASE[saeSz] * kTempSAE);
+  const sANA = wireStats(anaSz, J_eff * anaSz);
+
+  // ── Render ──
+  render('IEC', sIEC, bindIEC, maxDropPct,
+    `k_temp=${kIEC_total.toFixed(2)}`, `bundle×temp`);
+  render('SAE', sSAE, bindSAE, maxDropPct,
+    `k_temp=${kTempSAE.toFixed(2)}`, `temp only`);
+  renderANA('ANA', sANA, bindANA, maxDropPct, J_eff, k_cool, kBundIEC);
+
+  renderSummary(sIEC, sSAE, sANA, T_amb, V, I_rated, loadType);
+
+  const res = document.getElementById('results');
+  res.style.display = 'block';
+  res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ════════════════════════════════════════════════════
+// RENDER HELPERS
+// ════════════════════════════════════════════════════
+
+function $id(id) { return document.getElementById(id); }
+function setHTML(id, v) { const e = $id(id); if(e) e.innerHTML = v; }
+function setText(id, v) { const e = $id(id); if(e) e.textContent = v; }
+function setClass(id, cls) { const e = $id(id); if(e) e.className = 'stat-val ' + cls; }
+
+function dropClass(pct, max) {
+  if (pct <= max * 0.6) return 'c-good';
+  if (pct <= max)       return 'c-warn';
+  return 'c-bad';
+}
+function lossClass(pct) {
+  if (pct < 2) return 'c-good';
+  if (pct < 5) return 'c-warn';
+  return 'c-bad';
+}
+
+function render(tag, s, binding, maxDrop, kVal, kNote) {
+  const p = tag; // prefix
+  setHTML(`mm2${p}`, `${s.sz}<sup>mm²</sup>`);
+  setText(`awg${p}`, s.awg);
+
+  const vd = s.Vd.toFixed(3);
+  const vdPct = s.Vd_pct.toFixed(2);
+  setHTML(`vdrop${p}`, `${vd} V`);
+  setText(`vdropPct${p}`, `${vdPct}% of supply`);
+  setClass(`vdrop${p}`, dropClass(s.Vd_pct, maxDrop));
+
+  const plW = s.Ploss.toFixed(2);
+  const plPct = (s.Ploss / s.P_in * 100).toFixed(2);
+  setHTML(`ploss${p}`, `${plW} W`);
+  setText(`plossPct${p}`, `${plPct}% of input power`);
+  setClass(`ploss${p}`, lossClass(s.Ploss / s.P_in * 100));
+
+  setText(`k${p}`, kVal);
+  setText(`kNote${p}`, kNote);
+
+  setText(`fuse${p}`, s.fuse);
+
+  const bindEl = $id(`bind${p}`);
+  if (bindEl) {
+    bindEl.className = 'binding-tag ' + (binding === 'drop' ? 'bind-drop' : 'bind-amp');
+    bindEl.textContent = binding === 'drop' ? 'Δv drives' : 'I drives';
+  }
+
+  const warnEl = $id(`warn${p}`);
+  if (s.Vd_pct > maxDrop * 1.05) {
+    warnEl.textContent = `⚠ Voltage drop ${s.Vd_pct.toFixed(2)}% exceeds your ${maxDrop}% limit — increase wire size or reduce run length.`;
+    warnEl.classList.add('show');
+  } else {
+    warnEl.classList.remove('show');
+  }
+}
+
+function renderANA(tag, s, binding, maxDrop, J_eff, k_cool, kBund) {
+  const p = tag;
+  setHTML(`mm2${p}`, `${s.sz}<sup>mm²</sup>`);
+  setText(`awg${p}`, s.awg);
+
+  const vd = s.Vd.toFixed(3);
+  const vdPct = s.Vd_pct.toFixed(2);
+  setHTML(`vdrop${p}`, `${vd} V`);
+  setText(`vdropPct${p}`, `${vdPct}% of supply`);
+  setClass(`vdrop${p}`, dropClass(s.Vd_pct, maxDrop));
+
+  const plW = s.Ploss.toFixed(2);
+  const plPct = (s.Ploss / s.P_in * 100).toFixed(2);
+  setHTML(`ploss${p}`, `${plW} W`);
+  setText(`plossPct${p}`, `${plPct}% of input power`);
+  setClass(`ploss${p}`, lossClass(s.Ploss / s.P_in * 100));
+
+  setText(`j${p}`, `${J_eff.toFixed(2)} A/mm²`);
+
+  setText(`fuse${p}`, s.fuse);
+
+  const bindEl = $id(`bind${p}`);
+  if (bindEl) {
+    bindEl.className = 'binding-tag ' + (binding === 'drop' ? 'bind-drop' : 'bind-amp');
+    bindEl.textContent = binding === 'drop' ? 'Δv drives' : 'J drives';
+  }
+
+  const warnEl = $id(`warn${p}`);
+  if (s.Vd_pct > maxDrop * 1.05) {
+    warnEl.textContent = `⚠ Voltage drop ${s.Vd_pct.toFixed(2)}% exceeds your ${maxDrop}% limit.`;
+    warnEl.classList.add('show');
+  } else {
+    warnEl.classList.remove('show');
+  }
+}
+
+function renderSummary(sIEC, sSAE, sANA, T_amb, V, I, loadType) {
+  const sizes  = [sIEC.sz, sSAE.sz, sANA.sz];
+  const maxSz  = Math.max(...sizes);
+  const maxAwg = AWG[sizeIdx(maxSz)];
+  const minLoss = Math.min(sIEC.Ploss, sSAE.Ploss, sANA.Ploss);
+  const coldNote = T_amb < 0
+    ? ` At ${T_amb}°C, thermal derating is eased — voltage drop is likely your binding constraint.`
+    : '';
+
+  let urgency = '';
+  if (sANA.Ploss / sANA.P_in > 0.05)
+    urgency = ' <span style="color:var(--red)">⚠ Power loss &gt;5% — critical for Antarctic power budget. Consider larger wire or shorter runs.</span>';
+
+  const html = `
+    <div class="rec-line">
+      <strong>Recommendation for Antarctica:</strong>
+      <span class="rec-chip">${maxSz} mm² / ${maxAwg} AWG</span>
+    </div>
+    Take the <strong>largest result</strong> (${maxSz} mm²) — minimises power loss, which is your #1 constraint.
+    Minimum loss at this size: <strong>${minLoss.toFixed(2)} W</strong>.${coldNote}${urgency}
+  `;
+  $id('summary').innerHTML = html;
+}
+</script>
+</body>
+</html>
